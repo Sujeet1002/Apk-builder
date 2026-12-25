@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTML to APK / AAB Studio v6.0</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#05070d',
+                            900: '#0b0f19',
+                            850: '#101625',
+                            800: '#151c2e',
+                            700: '#1e273d',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <!-- html2pdf.js for Direct HTML to PDF Download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- JSZip for extracting compiled .apk from GitHub Actions artifact zip -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        html, body {
+            background: radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.16), transparent 40%),
+                        radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.12), transparent 36%),
+                        #05070d;
+            color: #e2e8f0;
+            font-family: 'Inter', system-ui, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .glass {
+            background: rgba(16, 22, 37, 0.74);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.13);
+        }
+
+        .glass-strong {
+            background: rgba(11, 15, 25, 0.92);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        /* ========== SPRING-ANIMATED TOGGLE SWITCHES ========== */
+        .switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.95rem 1.1rem;
+            border-radius: 1rem;
+            background: rgba(5, 7, 13, 0.65);
+            border: 1.5px solid rgba(51, 65, 85, 0.75);
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.15s ease, box-shadow 0.25s ease;
+        }
+        .switch-row:hover {
+            border-color: rgba(99, 102, 241, 0.55);
+            background: rgba(15, 23, 42, 0.85);
+        }
+        .switch-row:active {
+            transform: scale(0.985);
+        }
+        .switch-row.is-active {
+            border-color: rgba(16, 185, 129, 0.55);
+            background: rgba(16, 185, 129, 0.07);
+            box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.14), 0 8px 24px -12px rgba(16, 185, 129, 0.35);
+        }
+
+        .studio-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            width: 50px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+        .studio-switch-input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+            margin: 0;
+            pointer-events: none;
+        }
+        .studio-switch-track {
+            position: relative;
+            width: 50px;
+            height: 28px;
+            border-radius: 9999px;
+            background: #1e293b;
+            border: 1.5px solid #334155;
+            transition: background 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        border-color 0.3s ease,
+                        box-shadow 0.3s ease;
+        }
+        .studio-switch-knob {
+            position: absolute;
+            top: 2.5px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            background: #cbd5e1;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        background-color 0.25s ease,
+                        box-shadow 0.3s ease;
+        }
+        .studio-switch-input:checked + .studio-switch-track {
+            background: linear-gradient(135deg, #6366f1, #10b981);
+            border-color: rgba(16, 185, 129, 0.85);
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .studio-switch-input:checked + .studio-switch-track .studio-switch-knob {
+            transform: translateX(21px);
+            background: #ffffff;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), 0 0 10px rgba(255, 255, 255, 0.65);
+        }
+
+        /* ========== ANIMATED SELECTABLE CARDS ========== */
+        .selectable-card {
+            position: relative;
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        border-color 0.25s ease,
+                        background-color 0.25s ease,
+                        box-shadow 0.25s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .selectable-card:active { transform: scale(0.95); }
+        .selectable-card.is-selected {
+            border-color: #6366f1;
+            background: linear-gradient(145deg, rgba(99, 102, 241, 0.22), rgba(16, 185, 129, 0.1));
+            box-shadow: 0 0 20px -6px rgba(99, 102, 241, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        /* ========== ANIMATED PERMISSION CARDS WITH SVG CHECKMARK ========== */
+        .perm-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 0.9rem;
+            border-radius: 1rem;
+            background: rgba(5, 7, 13, 0.62);
+            border: 1.5px solid rgba(51, 65, 85, 0.75);
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        border-color 0.25s ease,
+                        background-color 0.25s ease,
+                        box-shadow 0.25s ease;
+        }
+        .perm-card:hover {
+            border-color: rgba(99, 102, 241, 0.5);
+            background: rgba(15, 23, 42, 0.8);
+        }
+        .perm-card:active { transform: scale(0.97); }
+        .perm-card.is-checked {
+            border-color: rgba(16, 185, 129, 0.75);
+            background: linear-gradient(145deg, rgba(99, 102, 241, 0.16), rgba(16, 185, 129, 0.12));
+            box-shadow: 0 6px 20px -10px rgba(16, 185, 129, 0.5);
+        }
+        .perm-check-box {
+            width: 22px;
+            height: 22px;
+            border-radius: 7px;
+            border: 2px solid #475569;
+            background: #0b0f19;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 1px;
+            transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+        }
+        .perm-card.is-checked .perm-check-box {
+            background: linear-gradient(135deg, #6366f1, #10b981);
+            border-color: transparent;
+            transform: scale(1.08);
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+        }
+        .perm-check-svg path {
+            stroke-dasharray: 22;
+            stroke-dashoffset: 22;
+            transition: stroke-dashoffset 0.28s cubic-bezier(0.65, 0, 0.35, 1);
+        }
+        .perm-card.is-checked .perm-check-svg path { stroke-dashoffset: 0; }
+
+        /* ========== CUSTOM SLEEK RANGE SLIDER ========== */
+        input[type="range"].studio-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: #1e273d;
+            outline: none;
+        }
+        input[type="range"].studio-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6366f1, #10b981);
+            border: 2px solid #ffffff;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(99, 102, 241, 0.55);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"].studio-slider::-webkit-slider-thumb:active { transform: scale(1.2); }
+
+        /* ========== SPLASH ANIMATIONS ========== */
+        @keyframes splashFadeIn {
+            from { opacity: 0; transform: scale(0.94); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-splash-fade { animation: splashFadeIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes loaderSpin { to { transform: rotate(360deg); } }
+        .loader-spinner {
+            width: 28px; height: 28px; border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            border-top-color: var(--loader-color, #6366f1);
+            animation: loaderSpin 0.8s linear infinite;
+        }
+        @keyframes loaderBarMove {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(220%); }
+        }
+        .loader-bar-track {
+            width: 120px; height: 5px; border-radius: 999px;
+            background: rgba(255, 255, 255, 0.18); overflow: hidden;
+        }
+        .loader-bar-fill {
+            width: 45%; height: 100%; border-radius: 999px;
+            background: var(--loader-color, #6366f1);
+            animation: loaderBarMove 1.15s ease-in-out infinite;
+        }
+        @keyframes loaderBounce {
+            0%, 80%, 100% { transform: scale(0.5); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        .loader-dots { display: flex; gap: 6px; align-items: center; }
+        .loader-dots span {
+            width: 9px; height: 9px; border-radius: 50%;
+            background: var(--loader-color, #6366f1);
+            animation: loaderBounce 1.2s infinite ease-in-out both;
+        }
+        .loader-dots span:nth-child(2) { animation-delay: 0.16s; }
+        .loader-dots span:nth-child(3) { animation-delay: 0.32s; }
+        @keyframes loaderPulse {
+            0% { transform: scale(0.75); opacity: 0.9; }
+            100% { transform: scale(1.7); opacity: 0; }
+        }
+        .loader-pulse {
+            position: relative; width: 28px; height: 28px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .loader-pulse::before {
+            content: ''; position: absolute; inset: 0; border-radius: 50%;
+            border: 3px solid var(--loader-color, #6366f1);
+            animation: loaderPulse 1.25s ease-out infinite;
+        }
+        .loader-pulse::after {
+            content: ''; width: 10px; height: 10px; border-radius: 50%;
+            background: var(--loader-color, #6366f1);
+        }
+
+        /* ========== PHONE FRAME ========== */
+        .phone-shell {
+            background: linear-gradient(145deg, #1f2937, #0b0f19);
+            border: 2px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0f19; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/40 selection:text-white">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="sticky top-0 z-40 glass-strong border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+                    <i class="fa-brands fa-android text-white text-xl"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-bold text-white truncate">HTML to APK / AAB Studio</h1>
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 shrink-0">v6.0</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Real Installable APK via GitHub Actions Cloud Build</p>
+                </div>
+            </div>
+
+            <!-- GitHub Cloud Build Status Button -->
+            <button type="button" id="btnOpenSettings"
+                class="px-3.5 py-2 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-slate-700/80 text-xs font-semibold flex items-center gap-2 transition active:scale-95 shrink-0">
+                <span id="connStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="connStatusText" class="text-slate-200">Setup Token</span>
+                <i class="fa-brands fa-github text-slate-400 text-sm"></i>
+            </button>
+        </div>
+
+        <!-- 4-Step Wizard Stepper -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-3">
+            <nav aria-label="Wizard Progress" class="flex items-center justify-between gap-1 sm:gap-2 overflow-x-auto pb-0.5">
+                <button type="button" data-step="1" class="step-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition shrink-0 bg-indigo-600 text-white shadow-md shadow-indigo-500/30">
+                    <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px] font-bold">1</span>
+                    <span>Input HTML</span>
+                </button>
+                <div class="h-px flex-1 bg-slate-800 min-w-[12px]"></div>
+                <button type="button" data-step="2" class="step-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition shrink-0 bg-obsidian-800 text-slate-400 border border-slate-700/70">
+                    <span class="w-5 h-5 rounded-full bg-slate-700/80 flex items-center justify-center text-[11px] font-bold">2</span>
+                    <span>App Config</span>
+                </button>
+                <div class="h-px flex-1 bg-slate-800 min-w-[12px]"></div>
+                <button type="button" data-step="3" class="step-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition shrink-0 bg-obsidian-800 text-slate-400 border border-slate-700/70">
+                    <span class="w-5 h-5 rounded-full bg-slate-700/80 flex items-center justify-center text-[11px] font-bold">3</span>
+                    <span>Permissions</span>
+                </button>
+                <div class="h-px flex-1 bg-slate-800 min-w-[12px]"></div>
+                <button type="button" data-step="4" class="step-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition shrink-0 bg-obsidian-800 text-slate-400 border border-slate-700/70">
+                    <span class="w-5 h-5 rounded-full bg-slate-700/80 flex items-center justify-center text-[11px] font-bold">4</span>
+                    <span>Splash &amp; Build</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN ==================== -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- ==================== STEP 1: INPUT HTML ==================== -->
+        <section id="step1" class="step-section max-w-3xl mx-auto">
+            <div class="glass rounded-3xl p-5 sm:p-8 shadow-2xl">
+                <div class="text-center mb-6">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 mb-3">
+                        <i class="fa-solid fa-code"></i> Step 1 of 4
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Provide Your HTML Source</h2>
+                    <p class="text-sm text-slate-400 mt-1.5">Upload a single <code class="text-indigo-300 font-mono">.html</code> file or paste your complete code below.</p>
+                </div>
+
+                <!-- Upload / Paste Tabs -->
+                <div class="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-obsidian-950/80 border border-slate-800 mb-6">
+                    <button type="button" id="tabUploadBtn"
+                        class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 bg-indigo-600 text-white shadow">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Upload HTML File</span>
+                    </button>
+                    <button type="button" id="tabPasteBtn"
+                        class="py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-paste"></i>
+                        <span>Paste HTML Code</span>
+                    </button>
+                </div>
+
+                <!-- Upload Panel -->
+                <div id="panelUpload">
+                    <div id="dropZone"
+                        class="group relative border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-2xl p-8 sm:p-12 text-center bg-obsidian-900/50 hover:bg-indigo-500/5 transition cursor-pointer">
+                        <input type="file" id="htmlFileInput" accept=".html,.htm,text/html" class="hidden">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center group-hover:scale-105 transition">
+                            <i class="fa-solid fa-file-code text-3xl text-indigo-400"></i>
+                        </div>
+                        <p class="text-base font-bold text-white mb-1">Drag &amp; drop your HTML file here</p>
+                        <p class="text-xs text-slate-400 mb-5">Supports <span class="text-slate-200 font-mono">.html</span> and <span class="text-slate-200 font-mono">.htm</span> single-file web apps</p>
+                        <button type="button" id="btnBrowseHtml"
+                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-sm font-semibold shadow-lg shadow-indigo-500/25 transition inline-flex items-center gap-2">
+                            <i class="fa-solid fa-folder-open"></i> Browse File
+                        </button>
+                    </div>
+
+                    <!-- Uploaded File Badge -->
+                    <div id="uploadedFileBadge" class="hidden mt-4 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p id="uploadedFileNameText" class="text-sm font-bold text-white truncate">index.html</p>
+                                <p id="uploadedFileSizeText" class="text-xs text-emerald-300 font-mono">0 KB</p>
+                            </div>
+                        </div>
+                        <button type="button" id="btnClearFile" class="px-3 py-1.5 rounded-lg bg-obsidian-900 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 text-xs font-semibold border border-slate-700 transition active:scale-95 shrink-0">
+                            Remove
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Paste Panel -->
+                <div id="panelPaste" class="hidden">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="htmlCodeTextarea" class="text-xs font-semibold text-slate-300">HTML Source Code</label>
+                        <button type="button" id="btnLoadSample"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 text-emerald-300 border border-emerald-500/30 transition inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Load Sample HTML
+                        </button>
+                    </div>
+                    <textarea id="htmlCodeTextarea" rows="12" spellcheck="false"
+                        placeholder="<!DOCTYPE html>&#10;<html>&#10;<head><title>My App</title></head>&#10;<body>&#10;  <h1>Hello Android!</h1>&#10;</body>&#10;</html>"
+                        class="w-full rounded-2xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none p-4 text-xs sm:text-sm font-mono text-emerald-300 placeholder-slate-600 leading-relaxed resize-y"></textarea>
+                </div>
+
+                <div class="mt-7 flex justify-end">
+                    <button type="button" id="btnStep1Next"
+                        class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-95 text-white text-sm font-bold shadow-lg shadow-indigo-500/25 transition inline-flex items-center justify-center gap-2">
+                        <span>Next: App Configuration</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 2: APP CONFIGURATION ==================== -->
+        <section id="step2" class="step-section hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div class="lg:col-span-7 flex flex-col gap-6">
+                    <div class="glass rounded-3xl p-5 sm:p-7 shadow-2xl">
+                        <div class="flex items-center justify-between gap-3 mb-6">
+                            <div>
+                                <h2 class="text-xl sm:text-2xl font-extrabold text-white">App Configuration</h2>
+                                <p class="text-xs sm:text-sm text-slate-400">Customize how your Android app behaves and looks.</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 shrink-0">Step 2/4</span>
+                        </div>
+
+                        <!-- Build Format Cards (Default: APK) -->
+                        <div class="mb-6">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Build Format</label>
+                            <div class="grid grid-cols-3 gap-2.5">
+                                <button type="button" data-format="APK"
+                                    class="format-card selectable-card is-selected p-3 rounded-2xl border-2 border-indigo-500 text-left text-white">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-sm font-extrabold">APK</span>
+                                        <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
+                                    </div>
+                                    <p class="text-[11px] text-indigo-200/80">Direct install</p>
+                                </button>
+                                <button type="button" data-format="AAB"
+                                    class="format-card selectable-card p-3 rounded-2xl border-2 border-slate-700/80 bg-obsidian-900/70 text-left text-slate-300 hover:border-slate-500">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-sm font-extrabold">AAB</span>
+                                        <i class="fa-regular fa-circle text-slate-600 text-sm"></i>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">Play Store</p>
+                                </button>
+                                <button type="button" data-format="Both"
+                                    class="format-card selectable-card p-3 rounded-2xl border-2 border-slate-700/80 bg-obsidian-900/70 text-left text-slate-300 hover:border-slate-500">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-sm font-extrabold">Both</span>
+                                        <i class="fa-regular fa-circle text-slate-600 text-sm"></i>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">APK + AAB</p>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Orientation Pills -->
+                        <div class="mb-6">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Screen Orientation</label>
+                            <div class="grid grid-cols-3 gap-2.5">
+                                <button type="button" data-orientation="portrait"
+                                    class="orient-card selectable-card is-selected py-2.5 px-3 rounded-xl border-2 border-indigo-500 text-xs font-bold text-white flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-mobile-screen"></i> Portrait
+                                </button>
+                                <button type="button" data-orientation="landscape"
+                                    class="orient-card selectable-card py-2.5 px-3 rounded-xl border-2 border-slate-700/80 bg-obsidian-900/70 text-xs font-bold text-slate-300 hover:border-slate-500 flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-mobile-screen fa-rotate-90"></i> Landscape
+                                </button>
+                                <button type="button" data-orientation="auto"
+                                    class="orient-card selectable-card py-2.5 px-3 rounded-xl border-2 border-slate-700/80 bg-obsidian-900/70 text-xs font-bold text-slate-300 hover:border-slate-500 flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-rotate"></i> Auto
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Text Inputs -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                            <div>
+                                <label for="appName" class="block text-xs font-semibold text-slate-300 mb-1.5">App Name</label>
+                                <input id="appName" type="text" value="My Awesome App"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white">
+                            </div>
+                            <div>
+                                <label for="packageId" class="block text-xs font-semibold text-slate-300 mb-1.5">Package ID</label>
+                                <input id="packageId" type="text" value="com.sujeet.myapp"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm font-mono text-indigo-300">
+                            </div>
+                            <div>
+                                <label for="versionName" class="block text-xs font-semibold text-slate-300 mb-1.5">Version Name</label>
+                                <input id="versionName" type="text" value="1.0.0"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm font-mono text-white">
+                            </div>
+                            <div>
+                                <label for="versionCode" class="block text-xs font-semibold text-slate-300 mb-1.5">Version Code</label>
+                                <input id="versionCode" type="number" min="1" value="1"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm font-mono text-white">
+                            </div>
+                        </div>
+
+                        <!-- Theme Color & App Icon -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                            <div class="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-200">Theme Color</p>
+                                    <p id="themeColorHex" class="text-[11px] font-mono text-indigo-300">#6366f1</p>
+                                </div>
+                                <input id="themeColor" type="color" value="#6366f1" class="w-10 h-10 rounded-xl bg-transparent border-0 cursor-pointer">
+                            </div>
+                            <div class="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 flex items-center gap-3">
+                                <img id="appIconPreview" src="https://placehold.co/96x96/6366f1/ffffff?text=APP" alt="App Icon"
+                                    class="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0">
+                                <input type="file" id="appIconInput" accept="image/*" class="hidden">
+                                <button type="button" id="btnUploadIcon"
+                                    class="flex-1 py-2 px-3 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 active:scale-95 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                                    Change Icon
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Spring-Animated Toggle Switches -->
+                        <div class="flex flex-col gap-3 mb-7">
+                            <label for="optShowAppBar" class="switch-row is-active">
+                                <div>
+                                    <p class="text-sm font-semibold text-white">Show Top App Title Bar (Header)</p>
+                                    <p class="text-[11px] text-slate-400">When off, hides the top app name &amp; icon bar for a clean full-screen view.</p>
+                                </div>
+                                <span class="studio-switch">
+                                    <input id="optShowAppBar" type="checkbox" checked class="studio-switch-input">
+                                    <span class="studio-switch-track"><span class="studio-switch-knob"></span></span>
+                                </span>
+                            </label>
+
+                            <label for="optFullscreen" class="switch-row">
+                                <div>
+                                    <p class="text-sm font-semibold text-white">Fullscreen Mode</p>
+                                    <p class="text-[11px] text-slate-400">Hide Android system status bar inside the app.</p>
+                                </div>
+                                <span class="studio-switch">
+                                    <input id="optFullscreen" type="checkbox" class="studio-switch-input">
+                                    <span class="studio-switch-track"><span class="studio-switch-knob"></span></span>
+                                </span>
+                            </label>
+
+                            <label for="optHwAccel" class="switch-row is-active">
+                                <div>
+                                    <p class="text-sm font-semibold text-white">Enable Hardware Acceleration</p>
+                                    <p class="text-[11px] text-slate-400">Smooth 60fps rendering for games, WebGL, and animations.</p>
+                                </div>
+                                <span class="studio-switch">
+                                    <input id="optHwAccel" type="checkbox" checked class="studio-switch-input">
+                                    <span class="studio-switch-track"><span class="studio-switch-knob"></span></span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <!-- Step 2 Navigation -->
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                            <button type="button" data-goto="1"
+                                class="goto-btn px-5 py-3 rounded-2xl bg-obsidian-800 hover:bg-obsidian-700 active:scale-95 text-slate-300 text-sm font-semibold border border-slate-700 transition inline-flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-arrow-left"></i> Back
+                            </button>
+                            <button type="button" data-goto="3"
+                                class="goto-btn flex-1 sm:flex-none px-7 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-95 text-white text-sm font-bold shadow-lg shadow-indigo-500/25 transition inline-flex items-center justify-center gap-2">
+                                <span>Next: Permissions</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- OR Divider -->
+                    <div class="flex items-center gap-4 px-2">
+                        <div class="h-px flex-1 bg-slate-800"></div>
+                        <span class="text-xs font-extrabold uppercase tracking-widest text-slate-500">OR</span>
+                        <div class="h-px flex-1 bg-slate-800"></div>
+                    </div>
+
+                    <!-- Exclusive HTML to PDF Card -->
+                    <div class="rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-obsidian-900 border border-amber-500/35 shadow-xl">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <h3 class="text-base font-extrabold text-amber-300 flex items-center gap-2">
+                                    <i class="fa-solid fa-file-pdf"></i> Want a PDF instead of an App?
+                                </h3>
+                                <p class="text-xs text-amber-100/75 mt-1">Directly convert and download your HTML as a PDF document (does not build an APK/AAB).</p>
+                            </div>
+                            <button type="button" id="btnExportPdf"
+                                class="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-obsidian-950 text-sm font-extrabold shadow-lg shadow-amber-500/25 transition inline-flex items-center justify-center gap-2 shrink-0">
+                                <i class="fa-solid fa-download"></i>
+                                <span>HTML to PDF (Direct Download)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Live Android Phone Preview -->
+                <div class="lg:col-span-5 lg:sticky lg:top-32 flex flex-col items-center">
+                    <div class="w-full max-w-[320px]">
+                        <div class="flex items-center justify-between mb-3 px-1">
+                            <span class="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                Live Android Preview
+                            </span>
+                            <span id="previewOrientBadge" class="text-[11px] font-mono text-slate-400 px-2 py-0.5 rounded-lg bg-obsidian-800 border border-slate-700">360 × 740</span>
+                        </div>
+
+                        <div class="phone-shell rounded-[2.6rem] p-2.5">
+                            <div class="relative rounded-[2.1rem] overflow-hidden bg-slate-950 h-[560px] flex flex-col">
+                                <div id="previewStatusBar" class="flex items-center justify-between px-5 py-1.5 text-[10px] font-semibold text-white bg-indigo-600 transition-all duration-300">
+                                    <span>9:41</span>
+                                    <div class="w-14 h-3.5 rounded-full bg-black/80"></div>
+                                    <div class="flex items-center gap-1.5">
+                                        <i class="fa-solid fa-wifi"></i>
+                                        <i class="fa-solid fa-battery-full"></i>
+                                    </div>
+                                </div>
+                                <div id="previewAppBar" class="flex items-center gap-2.5 px-4 py-2.5 bg-obsidian-900 border-b border-slate-800 transition-all duration-300">
+                                    <img id="previewAppBarIcon" src="https://placehold.co/96x96/6366f1/ffffff?text=APP" alt="Icon" class="w-6 h-6 rounded-md object-cover">
+                                    <span id="previewAppBarTitle" class="text-xs font-bold text-white truncate">My Awesome App</span>
+                                </div>
+                                <iframe id="previewIframe" title="Live HTML Preview" sandbox="allow-scripts allow-same-origin" class="flex-1 w-full bg-white border-0"></iframe>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 3: ANDROID PERMISSIONS ==================== -->
+        <section id="step3" class="step-section hidden max-w-4xl mx-auto">
+            <div class="glass rounded-3xl p-5 sm:p-8 shadow-2xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 mb-2">
+                            <i class="fa-solid fa-shield-halved"></i> Step 3 of 4
+                        </span>
+                        <h2 class="text-2xl font-extrabold text-white">Android Permissions</h2>
+                        <p class="text-sm text-slate-400">Select only the permissions your app needs. None are selected by default.</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="btnSelectAllPerms"
+                            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 active:scale-95 text-indigo-300 border border-indigo-500/30 transition">
+                            Select All
+                        </button>
+                        <button type="button" id="btnClearAllPerms"
+                            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-800 hover:bg-obsidian-700 active:scale-95 text-slate-300 border border-slate-700 transition">
+                            Clear All
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative mb-5">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+                    <input id="permSearchInput" type="text" placeholder="Search permissions (e.g. camera, internet, location)..."
+                        class="w-full pl-11 pr-4 py-3 rounded-2xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white placeholder-slate-500">
+                </div>
+
+                <div id="permissionsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-7"></div>
+
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-800">
+                    <button type="button" data-goto="2"
+                        class="goto-btn px-5 py-3 rounded-2xl bg-obsidian-800 hover:bg-obsidian-700 active:scale-95 text-slate-300 text-sm font-semibold border border-slate-700 transition inline-flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-arrow-left"></i> Back
+                    </button>
+                    <button type="button" data-goto="4"
+                        class="goto-btn px-7 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-95 text-white text-sm font-bold shadow-lg shadow-indigo-500/25 transition inline-flex items-center justify-center gap-2">
+                        <span>Next: Splash &amp; Build</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 4: SPLASH SCREEN & REAL CLOUD BUILD ==================== -->
+        <section id="step4" class="step-section hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div class="lg:col-span-7 glass rounded-3xl p-5 sm:p-7 shadow-2xl">
+                    <div class="flex items-center justify-between gap-3 mb-6">
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-white">Splash Screen &amp; Build</h2>
+                            <p class="text-xs sm:text-sm text-slate-400">Customize launch screen, preview live, and compile a real APK.</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">Step 4/4</span>
+                    </div>
+
+                    <!-- Master Splash Toggle -->
+                    <label for="optSplashEnabled" class="switch-row is-active mb-5">
+                        <div>
+                            <p class="text-sm font-bold text-white">Enable Splash Screen</p>
+                            <p class="text-[11px] text-slate-400">Show a branded launch screen before your HTML app opens.</p>
+                        </div>
+                        <span class="studio-switch">
+                            <input id="optSplashEnabled" type="checkbox" checked class="studio-switch-input">
+                            <span class="studio-switch-track"><span class="studio-switch-knob"></span></span>
+                        </span>
+                    </label>
+
+                    <div id="splashControlsBody" class="flex flex-col gap-5 transition-opacity duration-300">
+                        <!-- Colors -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-200">Background Color</p>
+                                    <p id="splashBgColorHex" class="text-[11px] font-mono text-indigo-300">#0b0f19</p>
+                                </div>
+                                <input id="splashBgColor" type="color" value="#0b0f19" class="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer">
+                            </div>
+                            <div class="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-200">Loader Color</p>
+                                    <p id="splashLoaderColorHex" class="text-[11px] font-mono text-indigo-300">#6366f1</p>
+                                </div>
+                                <input id="splashLoaderColor" type="color" value="#6366f1" class="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer">
+                            </div>
+                        </div>
+
+                        <!-- Splash Toggles -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label for="optSplashShowTitle" class="switch-row is-active">
+                                <span class="text-xs font-semibold text-white">Show App Title</span>
+                                <span class="studio-switch">
+                                    <input id="optSplashShowTitle" type="checkbox" checked class="studio-switch-input">
+                                    <span class="studio-switch-track"><span class="studio-switch-knob"></span></span>
+                                </span>
+                            </label>
+                            <label for="optSplashFadeIn" class="switch-row is-active">
+                                <span class="text-xs font-semibold text-white">Fade-in Animation</span>
+                                <span class="studio-switch">
+                                    <input id="optSplashFadeIn" type="checkbox" checked class="studio-switch-input">
+                                    <span class="studio-switch-track"><span class="studio-switch-knob"></span></span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <!-- Title & Text Color -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="splashTitle" class="block text-xs font-semibold text-slate-300 mb-1.5">Splash Title Text</label>
+                                <input id="splashTitle" type="text" value="My Awesome App"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white">
+                            </div>
+                            <div class="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-200">Text Color</p>
+                                    <p id="splashTitleColorHex" class="text-[11px] font-mono text-indigo-300">#ffffff</p>
+                                </div>
+                                <input id="splashTitleColor" type="color" value="#ffffff" class="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer">
+                            </div>
+                        </div>
+
+                        <!-- Sliders -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-obsidian-950/60 border border-slate-800">
+                            <div>
+                                <div class="flex items-center justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-300">Logo Size</span>
+                                    <span id="splashLogoSizeVal" class="font-mono text-indigo-300">84px</span>
+                                </div>
+                                <input id="splashLogoSize" type="range" min="40" max="140" value="84" class="studio-slider">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-300">Logo Curve / Radius</span>
+                                    <span id="splashLogoRadiusVal" class="font-mono text-indigo-300">22%</span>
+                                </div>
+                                <input id="splashLogoRadius" type="range" min="0" max="50" value="22" class="studio-slider">
+                            </div>
+                        </div>
+
+                        <!-- Loading Animation Style -->
+                        <div>
+                            <label for="splashLoaderStyle" class="block text-xs font-semibold text-slate-300 mb-1.5">Loading Animation Style</label>
+                            <select id="splashLoaderStyle"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white">
+                                <option value="spinner">Spinner</option>
+                                <option value="bar">Progress Bar</option>
+                                <option value="dots">Dots</option>
+                                <option value="pulse">Pulse Ring</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Stacked Action Buttons -->
+                    <div class="mt-7 pt-5 border-t border-slate-800 flex flex-col gap-3">
+                        <button type="button" id="btnFinalPreview"
+                            class="w-full py-3.5 px-6 rounded-2xl bg-obsidian-800 hover:bg-obsidian-700 active:scale-[0.98] border border-indigo-500/40 text-indigo-200 hover:text-white text-sm font-bold shadow-lg transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-play"></i>
+                            <span>Final Preview</span>
+                        </button>
+                        <button type="button" id="btnBuildRealApk"
+                            class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-[0.98] text-white text-sm font-extrabold shadow-xl shadow-indigo-500/25 transition flex items-center justify-center gap-2.5">
+                            <i class="fa-brands fa-android text-lg"></i>
+                            <span>Build &amp; Download Real Installable APK</span>
+                        </button>
+                        <button type="button" data-goto="3"
+                            class="goto-btn self-center mt-1 text-xs font-semibold text-slate-400 hover:text-white transition inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-arrow-left"></i> Back to Permissions
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right Live Animated Splash Preview -->
+                <div class="lg:col-span-5 lg:sticky lg:top-32 flex flex-col items-center">
+                    <div class="w-full max-w-[320px]">
+                        <div class="flex items-center justify-between mb-3 px-1">
+                            <span class="flex items-center gap-2 text-xs font-semibold text-indigo-300">
+                                <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+                                Live Splash Preview
+                            </span>
+                            <button type="button" id="btnReplayInlineSplash" class="text-[11px] font-semibold text-slate-300 hover:text-white active:scale-95 px-2.5 py-1 rounded-lg bg-obsidian-800 border border-slate-700 transition">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> Replay
+                            </button>
+                        </div>
+
+                        <div class="phone-shell rounded-[2.6rem] p-2.5">
+                            <div class="relative rounded-[2.1rem] overflow-hidden h-[560px] flex flex-col bg-obsidian-900">
+                                <!-- Respects Show Top App Title Bar toggle -->
+                                <div id="inlineSplashAppBar" class="flex items-center gap-2.5 px-4 py-2.5 bg-obsidian-900/95 border-b border-slate-800 shrink-0">
+                                    <img id="inlineSplashAppBarIcon" src="https://placehold.co/96x96/6366f1/ffffff?text=APP" alt="Icon" class="w-5 h-5 rounded-md object-cover">
+                                    <span id="inlineSplashAppBarTitle" class="text-xs font-bold text-white truncate">My Awesome App</span>
+                                </div>
+                                <div id="inlineSplashScreen" class="flex-1 flex flex-col items-center justify-center p-6 text-center transition-colors duration-300" style="background-color: #0b0f19;">
+                                    <div id="inlineSplashContent" class="flex flex-col items-center gap-4">
+                                        <img id="inlineSplashLogo" src="https://placehold.co/96x96/6366f1/ffffff?text=APP" alt="Splash Logo"
+                                            class="object-cover shadow-2xl transition-all duration-200" style="width: 84px; height: 84px; border-radius: 22%;">
+                                        <h3 id="inlineSplashTitle" class="text-lg font-extrabold tracking-tight" style="color: #ffffff;">My Awesome App</h3>
+                                        <div id="inlineSplashLoader" class="mt-1" style="--loader-color: #6366f1;">
+                                            <div class="loader-spinner"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== FINAL PREVIEW MODAL ==================== -->
+    <div id="finalPreviewModal" class="hidden fixed inset-0 z-50 bg-obsidian-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="flex flex-col items-center gap-4 w-full max-w-sm">
+            <div class="flex items-center justify-between w-full px-1">
+                <span class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen text-indigo-400"></i> Final App Preview
+                </span>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btnReplayFinalSplash"
+                        class="px-3 py-1.5 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 active:scale-95 text-xs font-semibold text-indigo-300 border border-slate-700 transition">
+                        <i class="fa-solid fa-rotate-right mr-1"></i> Replay
+                    </button>
+                    <button type="button" id="btnCloseFinalPreview"
+                        class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 active:scale-95 text-xs font-semibold text-rose-300 border border-rose-500/30 transition">
+                        Close
+                    </button>
+                </div>
+            </div>
+
+            <div class="phone-shell rounded-[2.6rem] p-2.5 w-full max-w-[330px]">
+                <div class="relative rounded-[2.1rem] overflow-hidden bg-slate-950 h-[580px] flex flex-col">
+                    <div id="finalStatusBar" class="flex items-center justify-between px-5 py-1.5 text-[10px] font-semibold text-white bg-indigo-600 z-10">
+                        <span>9:41</span>
+                        <div class="w-14 h-3.5 rounded-full bg-black/80"></div>
+                        <div class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-wifi"></i>
+                            <i class="fa-solid fa-battery-full"></i>
+                        </div>
+                    </div>
+                    <div id="finalAppBar" class="flex items-center gap-2.5 px-4 py-2.5 bg-obsidian-900 border-b border-slate-800 z-10">
+                        <img id="finalAppBarIcon" src="https://placehold.co/96x96/6366f1/ffffff?text=APP" alt="Icon" class="w-6 h-6 rounded-md object-cover">
+                        <span id="finalAppBarTitle" class="text-xs font-bold text-white truncate">My Awesome App</span>
+                    </div>
+                    <iframe id="finalPreviewIframe" title="Final HTML App Preview" sandbox="allow-scripts allow-same-origin" class="flex-1 w-full bg-white border-0"></iframe>
+
+                    <div id="finalSplashOverlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center transition-opacity duration-500">
+                        <div id="finalSplashContent" class="flex flex-col items-center gap-4">
+                            <img id="finalSplashLogo" src="https://placehold.co/96x96/6366f1/ffffff?text=APP" alt="Logo" class="object-cover shadow-2xl">
+                            <h3 id="finalSplashTitle" class="text-lg font-extrabold tracking-tight">My Awesome App</h3>
+                            <div id="finalSplashLoader" class="mt-1"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== REAL GITHUB CLOUD BUILD PROGRESS MODAL ==================== -->
+    <div id="buildModal" class="hidden fixed inset-0 z-50 bg-obsidian-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-700/80">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-obsidian-900/90">
+                <div class="flex items-center gap-3">
+                    <div id="buildModalIconBox" class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center">
+                        <i class="fa-brands fa-github text-indigo-300 text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 id="buildModalTitle" class="text-base font-bold text-white">GitHub Cloud Build</h3>
+                        <p id="buildModalSubtitle" class="text-xs text-slate-400">Compiling real installable Android APK...</p>
+                    </div>
+                </div>
+                <button type="button" id="btnCloseBuildModal" class="w-8 h-8 rounded-lg hover:bg-obsidian-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-6 flex flex-col gap-5">
+                <div>
+                    <div class="flex items-center justify-between text-xs font-semibold mb-2">
+                        <span id="buildStageLabel" class="text-indigo-300">Starting...</span>
+                        <span id="buildTimerLabel" class="font-mono text-emerald-400">0s</span>
+                    </div>
+                    <div class="w-full h-3 rounded-full bg-obsidian-950 border border-slate-800 overflow-hidden">
+                        <div id="buildProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 10%;"></div>
+                    </div>
+                </div>
+
+                <p id="buildStatusDesc" class="text-xs text-slate-300 leading-relaxed">Dispatching workflow to GitHub Actions...</p>
+
+                <ul id="buildStageList" class="flex flex-col gap-2.5 text-xs">
+                    <li data-stage="0" class="flex items-center gap-3 text-slate-400"><i class="fa-regular fa-circle w-4 text-center"></i><span>Starting workflow dispatch</span></li>
+                    <li data-stage="1" class="flex items-center gap-3 text-slate-400"><i class="fa-regular fa-circle w-4 text-center"></i><span>Queued on GitHub runner</span></li>
+                    <li data-stage="2" class="flex items-center gap-3 text-slate-400"><i class="fa-regular fa-circle w-4 text-center"></i><span>Compiling APK with Gradle</span></li>
+                    <li data-stage="3" class="flex items-center gap-3 text-slate-400"><i class="fa-regular fa-circle w-4 text-center"></i><span>Downloading &amp; extracting .apk</span></li>
+                </ul>
+
+                <div class="flex flex-col gap-2 pt-2 border-t border-slate-800">
+                    <a id="buildActionsLink" href="#" target="_blank" rel="noopener noreferrer"
+                        class="hidden w-full py-2.5 px-4 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 text-indigo-300 text-xs font-semibold border border-slate-700 text-center transition">
+                        <i class="fa-solid fa-arrow-up-right-from-square mr-1.5"></i> View Live Build on GitHub Actions
+                    </a>
+                    <button type="button" id="btnDoneBuildModal"
+                        class="hidden w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== GITHUB SETTINGS MODAL ==================== -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-obsidian-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-700">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-obsidian-900">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-brands fa-github text-indigo-400 text-base"></i> GitHub Cloud Build Setup
+                </h3>
+                <button type="button" id="btnCloseSettings" class="w-8 h-8 rounded-lg hover:bg-obsidian-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 flex flex-col gap-3.5 text-xs">
+                <div>
+                    <label for="ghUser" class="block font-semibold text-slate-300 mb-1">GitHub Username</label>
+                    <input id="ghUser" type="text" value="Sujeet1002"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white font-mono">
+                </div>
+                <div>
+                    <label for="ghRepo" class="block font-semibold text-slate-300 mb-1">Repository Name</label>
+                    <input id="ghRepo" type="text" value="Apk-builder"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white font-mono">
+                </div>
+                <div>
+                    <label for="ghWorkflow" class="block font-semibold text-slate-300 mb-1">Workflow File Name</label>
+                    <input id="ghWorkflow" type="text" value="build-apk.yml"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white font-mono">
+                </div>
+                <div>
+                    <label for="ghToken" class="block font-semibold text-slate-300 mb-1">Personal Access Token (<span class="font-mono text-indigo-300">ghp_...</span>)</label>
+                    <input id="ghToken" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-emerald-300 font-mono">
+                    <p class="text-[11px] text-slate-400 mt-1.5">Saved securely in your browser's <code class="text-slate-300">localStorage</code> for repeated builds.</p>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" id="btnClearToken" class="px-4 py-2 rounded-xl font-semibold bg-obsidian-800 hover:bg-obsidian-700 text-slate-300 border border-slate-700 transition">Clear</button>
+                    <button type="button" id="btnSaveSettings" class="px-5 py-2 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white transition">Save Settings</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST ==================== -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xl border flex items-center gap-2 transition-all"></div>
+
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
+    <script>
+        (function () {
+            'use strict';
+
+            const STORAGE_KEY = 'html_apk_studio_v6_gh';
+
+            const PERMISSIONS = [
+                { id: 'INTERNET', name: 'Internet', desc: 'Load websites, APIs & online resources', icon: 'fa-solid fa-globe' },
+                { id: 'CAMERA', name: 'Camera', desc: 'Capture photos and scan QR codes', icon: 'fa-solid fa-camera' },
+                { id: 'RECORD_AUDIO', name: 'Microphone', desc: 'Record audio and voice input', icon: 'fa-solid fa-microphone' },
+                { id: 'READ_EXTERNAL_STORAGE', name: 'Storage', desc: 'Read & save files on the device', icon: 'fa-solid fa-folder-open' },
+                { id: 'ACCESS_FINE_LOCATION', name: 'Location', desc: 'Access GPS & network location', icon: 'fa-solid fa-location-dot' },
+                { id: 'POST_NOTIFICATIONS', name: 'Notifications', desc: 'Show alerts and push notifications', icon: 'fa-solid fa-bell' },
+                { id: 'BLUETOOTH', name: 'Bluetooth', desc: 'Connect to nearby Bluetooth devices', icon: 'fa-brands fa-bluetooth-b' },
+                { id: 'VIBRATE', name: 'Vibrate', desc: 'Trigger haptic feedback vibration', icon: 'fa-solid fa-mobile-vibrate' },
+                { id: 'READ_CONTACTS', name: 'Contacts', desc: 'Read user contact list', icon: 'fa-solid fa-address-book' },
+                { id: 'CALL_PHONE', name: 'Phone', desc: 'Initiate phone calls directly', icon: 'fa-solid fa-phone' },
+                { id: 'WAKE_LOCK', name: 'Wake Lock', desc: 'Keep the screen awake while running', icon: 'fa-solid fa-sun' },
+                { id: 'ACCESS_NETWORK_STATE', name: 'Network State', desc: 'Check Wi-Fi or mobile data status', icon: 'fa-solid fa-signal' }
+            ];
+
+            const SAMPLE_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sample Android Web App</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #4f46e5, #059669); color: #fff; padding: 20px; text-align: center;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(12px);
+      padding: 28px 22px; border-radius: 24px; max-width: 300px; width: 100%;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0 0 20px; font-size: 13px; opacity: 0.85; }
+    button {
+      border: 0; background: #10b981; color: #052e16; font-weight: 700;
+      padding: 12px 22px; border-radius: 14px; font-size: 14px; cursor: pointer;
+    }
+    .count { margin-top: 14px; font-size: 13px; font-weight: 600; color: #a7f3d0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Hello Android!</h1>
+    <p>This HTML app is ready to compile into a real installable APK via GitHub Actions.</p>
+    <button onclick="tap()">Tap Me</button>
+    <div class="count" id="out">Taps: 0</div>
+  </div>
+  <script>
+    let n = 0;
+    function tap() { n++; document.getElementById('out').textContent = 'Taps: ' + n; }
+  <\/script>
+</body>
+</html>`;
+
+            document.addEventListener('DOMContentLoaded', function () {
+                const state = {
+                    step: 1,
+                    inputMode: 'upload',
+                    htmlContent: '',
+                    fileName: '',
+                    buildFormat: 'APK',
+                    orientation: 'portrait',
+                    iconDataUrl: 'https://placehold.co/96x96/6366f1/ffffff?text=APP',
+                    selectedPermissions: new Set(),
+                    ghConfig: {
+                        user: 'Sujeet1002',
+                        repo: 'Apk-builder',
+                        workflow: 'build-apk.yml',
+                        token: ''
+                    }
+                };
+
+                let toastTimer = null;
+                let finalSplashTimer = null;
+                let buildTimerInterval = null;
+
+                // ---- Toast ----
+                function showToast(msg, isError) {
+                    const toast = document.getElementById('toast');
+                    toast.innerHTML = (isError
+                        ? '<i class="fa-solid fa-circle-exclamation text-rose-400"></i>'
+                        : '<i class="fa-solid fa-circle-check text-emerald-400"></i>') + '<span>' + msg + '</span>';
+                    toast.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xl border flex items-center gap-2 ' +
+                        (isError
+                            ? 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+                            : 'bg-obsidian-900/95 border-emerald-500/40 text-emerald-200');
+                    toast.classList.remove('hidden');
+                    clearTimeout(toastTimer);
+                    toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 3200);
+                }
+
+                // ---- GitHub Config Persistence ----
+                function loadGhConfig() {
+                    try {
+                        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+                        state.ghConfig = {
+                            user: saved.user || 'Sujeet1002',
+                            repo: saved.repo || 'Apk-builder',
+                            workflow: saved.workflow || 'build-apk.yml',
+                            token: saved.token || ''
+                        };
+                    } catch (e) {
+                        state.ghConfig = { user: 'Sujeet1002', repo: 'Apk-builder', workflow: 'build-apk.yml', token: '' };
+                    }
+                    document.getElementById('ghUser').value = state.ghConfig.user;
+                    document.getElementById('ghRepo').value = state.ghConfig.repo;
+                    document.getElementById('ghWorkflow').value = state.ghConfig.workflow;
+                    document.getElementById('ghToken').value = state.ghConfig.token;
+                    updateConnBadge();
+                }
+
+                function updateConnBadge() {
+                    const dot = document.getElementById('connStatusDot');
+                    const txt = document.getElementById('connStatusText');
+                    if (state.ghConfig.token) {
+                        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                        txt.textContent = 'Connected';
+                        txt.className = 'text-emerald-300';
+                    } else {
+                        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                        txt.textContent = 'Setup Token';
+                        txt.className = 'text-slate-200';
+                    }
+                }
+                loadGhConfig();
+
+                // Settings Modal
+                document.getElementById('btnOpenSettings').addEventListener('click', function () {
+                    document.getElementById('settingsModal').classList.remove('hidden');
+                });
+                document.getElementById('btnCloseSettings').addEventListener('click', function () {
+                    document.getElementById('settingsModal').classList.add('hidden');
+                });
+                document.getElementById('btnClearToken').addEventListener('click', function () {
+                    document.getElementById('ghToken').value = '';
+                    state.ghConfig.token = '';
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.ghConfig));
+                    updateConnBadge();
+                    showToast('GitHub token cleared.');
+                });
+                document.getElementById('btnSaveSettings').addEventListener('click', function () {
+                    state.ghConfig = {
+                        user: document.getElementById('ghUser').value.trim() || 'Sujeet1002',
+                        repo: document.getElementById('ghRepo').value.trim() || 'Apk-builder',
+                        workflow: document.getElementById('ghWorkflow').value.trim() || 'build-apk.yml',
+                        token: document.getElementById('ghToken').value.trim()
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.ghConfig));
+                    updateConnBadge();
+                    document.getElementById('settingsModal').classList.add('hidden');
+                    showToast(state.ghConfig.token ? 'Connected to GitHub Cloud Build!' : 'Settings saved (Token still needed).');
+                });
+
+                // ---- Sync spring-animated toggle rows ----
+                function syncSwitchRow(cb) {
+                    const row = cb.closest('.switch-row');
+                    if (row) row.classList.toggle('is-active', cb.checked);
+                }
+                document.querySelectorAll('.studio-switch-input').forEach(function (cb) {
+                    syncSwitchRow(cb);
+                    cb.addEventListener('change', function () { syncSwitchRow(cb); });
+                });
+
+                function formatBytes(bytes) {
+                    if (bytes < 1024) return bytes + ' B';
+                    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+                    return (bytes / 1048576).toFixed(2) + ' MB';
+                }
+
+                function autoFillFromFilename(name) {
+                    const base = name.replace(/\.(html|htm)$/i, '').replace(/[_-]+/g, ' ').trim();
+                    if (!base) return;
+                    const titleCase = base.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+                    const slug = base.toLowerCase().replace(/[^a-z0-9]/g, '') || 'myapp';
+                    document.getElementById('appName').value = titleCase;
+                    document.getElementById('packageId').value = 'com.sujeet.' + slug;
+                    document.getElementById('splashTitle').value = titleCase;
+                    updateAppPreview();
+                    updateSplashPreview(false);
+                }
+
+                function getActiveHtml() {
+                    if (state.inputMode === 'paste') {
+                        return document.getElementById('htmlCodeTextarea').value.trim();
+                    }
+                    return state.htmlContent.trim();
+                }
+
+                // ---- Step Navigation ----
+                function goToStep(stepNum) {
+                    if (stepNum > 1 && !getActiveHtml()) {
+                        showToast('Please upload an HTML file or paste HTML code first!', true);
+                        return;
+                    }
+                    state.step = stepNum;
+                    document.querySelectorAll('.step-section').forEach(function (sec) {
+                        sec.classList.add('hidden');
+                    });
+                    document.getElementById('step' + stepNum).classList.remove('hidden');
+
+                    document.querySelectorAll('.step-pill').forEach(function (pill) {
+                        const s = Number(pill.dataset.step);
+                        const num = pill.querySelector('span:first-child');
+                        if (s === stepNum) {
+                            pill.className = 'step-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition shrink-0 bg-indigo-600 text-white shadow-md shadow-indigo-500/30';
+                            num.className = 'w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px] font-bold';
+                        } else if (s < stepNum) {
+                            pill.className = 'step-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition shrink-0 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                            num.className = 'w-5 h-5 rounded-full bg-emerald-500/25 flex items-center justify-center text-[11px] font-bold';
+                        } else {
+                            pill.className = 'step-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition shrink-0 bg-obsidian-800 text-slate-400 border border-slate-700/70';
+                            num.className = 'w-5 h-5 rounded-full bg-slate-700/80 flex items-center justify-center text-[11px] font-bold';
+                        }
+                    });
+
+                    if (stepNum === 2) updateAppPreview();
+                    if (stepNum === 4) updateSplashPreview(true);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+
+                document.querySelectorAll('.step-pill').forEach(function (pill) {
+                    pill.addEventListener('click', function () { goToStep(Number(pill.dataset.step)); });
+                });
+                document.querySelectorAll('.goto-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () { goToStep(Number(btn.dataset.goto)); });
+                });
+
+                // ---- Step 1: Tabs & File Upload ----
+                const tabUploadBtn = document.getElementById('tabUploadBtn');
+                const tabPasteBtn = document.getElementById('tabPasteBtn');
+                const panelUpload = document.getElementById('panelUpload');
+                const panelPaste = document.getElementById('panelPaste');
+
+                function switchInputTab(mode) {
+                    state.inputMode = mode;
+                    if (mode === 'upload') {
+                        tabUploadBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 bg-indigo-600 text-white shadow';
+                        tabPasteBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 text-slate-400 hover:text-white';
+                        panelUpload.classList.remove('hidden');
+                        panelPaste.classList.add('hidden');
+                    } else {
+                        tabPasteBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 bg-indigo-600 text-white shadow';
+                        tabUploadBtn.className = 'py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 text-slate-400 hover:text-white';
+                        panelPaste.classList.remove('hidden');
+                        panelUpload.classList.add('hidden');
+                    }
+                }
+                tabUploadBtn.addEventListener('click', function () { switchInputTab('upload'); });
+                tabPasteBtn.addEventListener('click', function () { switchInputTab('paste'); });
+
+                const dropZone = document.getElementById('dropZone');
+                const htmlFileInput = document.getElementById('htmlFileInput');
+
+                function handleUploadedFile(file) {
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        state.htmlContent = String(e.target.result || '');
+                        state.fileName = file.name;
+                        document.getElementById('uploadedFileNameText').textContent = file.name;
+                        document.getElementById('uploadedFileSizeText').textContent = formatBytes(file.size);
+                        document.getElementById('uploadedFileBadge').classList.remove('hidden');
+                        autoFillFromFilename(file.name);
+                        showToast('Loaded ' + file.name);
+                    };
+                    reader.readAsText(file);
+                }
+
+                document.getElementById('btnBrowseHtml').addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    htmlFileInput.click();
+                });
+                dropZone.addEventListener('click', function () { htmlFileInput.click(); });
+                htmlFileInput.addEventListener('change', function () {
+                    if (this.files && this.files[0]) handleUploadedFile(this.files[0]);
+                });
+                dropZone.addEventListener('dragover', function (e) {
+                    e.preventDefault();
+                    dropZone.classList.add('border-indigo-500', 'bg-indigo-500/10');
+                });
+                dropZone.addEventListener('dragleave', function () {
+                    dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+                });
+                dropZone.addEventListener('drop', function (e) {
+                    e.preventDefault();
+                    dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+                    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                        handleUploadedFile(e.dataTransfer.files[0]);
+                    }
+                });
+                document.getElementById('btnClearFile').addEventListener('click', function () {
+                    state.htmlContent = '';
+                    state.fileName = '';
+                    htmlFileInput.value = '';
+                    document.getElementById('uploadedFileBadge').classList.add('hidden');
+                });
+                document.getElementById('btnLoadSample').addEventListener('click', function () {
+                    document.getElementById('htmlCodeTextarea').value = SAMPLE_HTML;
+                    showToast('Sample HTML loaded!');
+                });
+                document.getElementById('btnStep1Next').addEventListener('click', function () { goToStep(2); });
+
+                // ---- Step 2: Format Cards & Orientation ----
+                document.querySelectorAll('.format-card').forEach(function (card) {
+                    card.addEventListener('click', function () {
+                        state.buildFormat = card.dataset.format;
+                        document.querySelectorAll('.format-card').forEach(function (c) {
+                            const icon = c.querySelector('i');
+                            if (c === card) {
+                                c.className = 'format-card selectable-card is-selected p-3 rounded-2xl border-2 border-indigo-500 text-left text-white';
+                                icon.className = 'fa-solid fa-circle-check text-emerald-400 text-sm';
+                            } else {
+                                c.className = 'format-card selectable-card p-3 rounded-2xl border-2 border-slate-700/80 bg-obsidian-900/70 text-left text-slate-300 hover:border-slate-500';
+                                icon.className = 'fa-regular fa-circle text-slate-600 text-sm';
+                            }
+                        });
+                    });
+                });
+
+                document.querySelectorAll('.orient-card').forEach(function (card) {
+                    card.addEventListener('click', function () {
+                        state.orientation = card.dataset.orientation;
+                        document.querySelectorAll('.orient-card').forEach(function (c) {
+                            if (c === card) {
+                                c.className = 'orient-card selectable-card is-selected py-2.5 px-3 rounded-xl border-2 border-indigo-500 text-xs font-bold text-white flex items-center justify-center gap-2';
+                            } else {
+                                c.className = 'orient-card selectable-card py-2.5 px-3 rounded-xl border-2 border-slate-700/80 bg-obsidian-900/70 text-xs font-bold text-slate-300 hover:border-slate-500 flex items-center justify-center gap-2';
+                            }
+                        });
+                        const badge = document.getElementById('previewOrientBadge');
+                        badge.textContent = state.orientation === 'landscape' ? '740 × 360' : (state.orientation === 'auto' ? 'AUTO' : '360 × 740');
+                    });
+                });
+
+                function updateAppPreview() {
+                    const appName = document.getElementById('appName').value.trim() || 'My Awesome App';
+                    const themeColor = document.getElementById('themeColor').value;
+                    const showAppBar = document.getElementById('optShowAppBar').checked;
+                    const fullscreen = document.getElementById('optFullscreen').checked;
+
+                    document.getElementById('themeColorHex').textContent = themeColor;
+                    document.getElementById('previewStatusBar').style.backgroundColor = themeColor;
+                    document.getElementById('previewStatusBar').classList.toggle('hidden', fullscreen);
+                    document.getElementById('previewAppBar').classList.toggle('hidden', !showAppBar);
+                    document.getElementById('previewAppBarTitle').textContent = appName;
+                    document.getElementById('previewAppBarIcon').src = state.iconDataUrl;
+                    document.getElementById('appIconPreview').src = state.iconDataUrl;
+                    document.getElementById('previewIframe').srcdoc = getActiveHtml() || SAMPLE_HTML;
+
+                    // Sync Step 4 app bar visibility as well
+                    document.getElementById('inlineSplashAppBar').classList.toggle('hidden', !showAppBar);
+                    document.getElementById('inlineSplashAppBarTitle').textContent = appName;
+                    document.getElementById('inlineSplashAppBarIcon').src = state.iconDataUrl;
+                }
+
+                ['appName', 'themeColor', 'optShowAppBar', 'optFullscreen'].forEach(function (id) {
+                    const el = document.getElementById(id);
+                    el.addEventListener('input', updateAppPreview);
+                    el.addEventListener('change', updateAppPreview);
+                });
+
+                const appIconInput = document.getElementById('appIconInput');
+                document.getElementById('btnUploadIcon').addEventListener('click', function () { appIconInput.click(); });
+                appIconInput.addEventListener('change', function () {
+                    if (!this.files || !this.files[0]) return;
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        state.iconDataUrl = String(e.target.result || '');
+                        updateAppPreview();
+                        updateSplashPreview(false);
+                        showToast('App icon updated!');
+                    };
+                    reader.readAsDataURL(this.files[0]);
+                });
+
+                // Exclusive HTML to PDF Download
+                document.getElementById('btnExportPdf').addEventListener('click', function () {
+                    const html = getActiveHtml();
+                    if (!html) { showToast('No HTML content to convert!', true); return; }
+                    const slug = (document.getElementById('appName').value.trim() || 'document')
+                        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'document';
+                    showToast('Generating PDF download...');
+                    const container = document.createElement('div');
+                    container.style.position = 'fixed';
+                    container.style.left = '-9999px';
+                    container.style.top = '0';
+                    container.style.width = '800px';
+                    container.style.background = '#ffffff';
+                    container.style.color = '#111827';
+                    container.innerHTML = html;
+                    document.body.appendChild(container);
+
+                    if (typeof html2pdf === 'function') {
+                        html2pdf().set({
+                            margin: 10,
+                            filename: slug + '.pdf',
+                            image: { type: 'jpeg', quality: 0.96 },
+                            html2canvas: { scale: 2, useCORS: true },
+                            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                        }).from(container).save().then(function () {
+                            document.body.removeChild(container);
+                            showToast('PDF downloaded: ' + slug + '.pdf');
+                        }).catch(function () {
+                            document.body.removeChild(container);
+                            showToast('PDF generation failed.', true);
+                        });
+                    } else {
+                        document.body.removeChild(container);
+                        showToast('PDF library still loading, try again.', true);
+                    }
+                });
+
+                // ---- Step 3: Animated Permissions Grid ----
+                const permissionsGrid = document.getElementById('permissionsGrid');
+                function renderPermissions(filterText) {
+                    const q = (filterText || '').toLowerCase().trim();
+                    permissionsGrid.innerHTML = '';
+                    PERMISSIONS.forEach(function (perm) {
+                        if (q && !perm.name.toLowerCase().includes(q) && !perm.desc.toLowerCase().includes(q) && !perm.id.toLowerCase().includes(q)) return;
+                        const isChecked = state.selectedPermissions.has(perm.id);
+                        const card = document.createElement('div');
+                        card.className = 'perm-card' + (isChecked ? ' is-checked' : '');
+                        card.setAttribute('role', 'checkbox');
+                        card.setAttribute('aria-checked', String(isChecked));
+                        card.tabIndex = 0;
+
+                        card.innerHTML =
+                            '<div class="perm-check-box">' +
+                                '<svg class="perm-check-svg w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">' +
+                                    '<path d="M5 13l4 4L19 7" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+                                '</svg>' +
+                            '</div>' +
+                            '<div class="min-w-0">' +
+                                '<div class="flex items-center gap-2">' +
+                                    '<i class="' + perm.icon + ' text-xs ' + (isChecked ? 'text-emerald-300' : 'text-slate-400') + '"></i>' +
+                                    '<span class="text-sm font-semibold text-white truncate">' + perm.name + '</span>' +
+                                '</div>' +
+                                '<p class="text-[11px] text-slate-400 mt-0.5">' + perm.desc + '</p>' +
+                            '</div>';
+
+                        function togglePerm() {
+                            const nowChecked = !state.selectedPermissions.has(perm.id);
+                            if (nowChecked) state.selectedPermissions.add(perm.id);
+                            else state.selectedPermissions.delete(perm.id);
+                            card.classList.toggle('is-checked', nowChecked);
+                            card.setAttribute('aria-checked', String(nowChecked));
+                            const ic = card.querySelector('i');
+                            if (ic) ic.className = perm.icon + ' text-xs ' + (nowChecked ? 'text-emerald-300' : 'text-slate-400');
+                        }
+                        card.addEventListener('click', togglePerm);
+                        card.addEventListener('keydown', function (e) {
+                            if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); togglePerm(); }
+                        });
+                        permissionsGrid.appendChild(card);
+                    });
+                }
+                renderPermissions('');
+                document.getElementById('permSearchInput').addEventListener('input', function () { renderPermissions(this.value); });
+                document.getElementById('btnSelectAllPerms').addEventListener('click', function () {
+                    PERMISSIONS.forEach(function (p) { state.selectedPermissions.add(p.id); });
+                    renderPermissions(document.getElementById('permSearchInput').value);
+                });
+                document.getElementById('btnClearAllPerms').addEventListener('click', function () {
+                    state.selectedPermissions.clear();
+                    renderPermissions(document.getElementById('permSearchInput').value);
+                });
+
+                // ---- Step 4: Splash Screen ----
+                function buildLoaderMarkup(style) {
+                    if (style === 'spinner') return '<div class="loader-spinner"></div>';
+                    if (style === 'bar') return '<div class="loader-bar-track"><div class="loader-bar-fill"></div></div>';
+                    if (style === 'dots') return '<div class="loader-dots"><span></span><span></span><span></span></div>';
+                    if (style === 'pulse') return '<div class="loader-pulse"></div>';
+                    return '';
+                }
+
+                function updateSplashPreview(replayAnim) {
+                    const enabled = document.getElementById('optSplashEnabled').checked;
+                    document.getElementById('splashControlsBody').classList.toggle('opacity-40', !enabled);
+                    document.getElementById('splashControlsBody').classList.toggle('pointer-events-none', !enabled);
+
+                    const showAppBar = document.getElementById('optShowAppBar').checked;
+                    document.getElementById('inlineSplashAppBar').classList.toggle('hidden', !showAppBar);
+                    document.getElementById('inlineSplashAppBarTitle').textContent = document.getElementById('appName').value.trim() || 'My Awesome App';
+                    document.getElementById('inlineSplashAppBarIcon').src = state.iconDataUrl;
+
+                    const bg = document.getElementById('splashBgColor').value;
+                    const loaderColor = document.getElementById('splashLoaderColor').value;
+                    const titleColor = document.getElementById('splashTitleColor').value;
+                    const showTitle = document.getElementById('optSplashShowTitle').checked;
+                    const fadeIn = document.getElementById('optSplashFadeIn').checked;
+                    const title = document.getElementById('splashTitle').value;
+                    const size = document.getElementById('splashLogoSize').value;
+                    const radius = document.getElementById('splashLogoRadius').value;
+                    const loaderStyle = document.getElementById('splashLoaderStyle').value;
+
+                    document.getElementById('splashBgColorHex').textContent = bg;
+                    document.getElementById('splashLoaderColorHex').textContent = loaderColor;
+                    document.getElementById('splashTitleColorHex').textContent = titleColor;
+                    document.getElementById('splashLogoSizeVal').textContent = size + 'px';
+                    document.getElementById('splashLogoRadiusVal').textContent = radius + '%';
+
+                    const screen = document.getElementById('inlineSplashScreen');
+                    const content = document.getElementById('inlineSplashContent');
+                    const logo = document.getElementById('inlineSplashLogo');
+                    const titleEl = document.getElementById('inlineSplashTitle');
+                    const loader = document.getElementById('inlineSplashLoader');
+
+                    screen.style.backgroundColor = bg;
+                    logo.src = state.iconDataUrl;
+                    logo.style.width = size + 'px';
+                    logo.style.height = size + 'px';
+                    logo.style.borderRadius = radius + '%';
+                    titleEl.classList.toggle('hidden', !showTitle);
+                    titleEl.textContent = title;
+                    titleEl.style.color = titleColor;
+                    loader.style.setProperty('--loader-color', loaderColor);
+                    loader.innerHTML = buildLoaderMarkup(loaderStyle);
+
+                    if (replayAnim && fadeIn) {
+                        content.classList.remove('animate-splash-fade');
+                        void content.offsetWidth;
+                        content.classList.add('animate-splash-fade');
+                    }
+                }
+
+                [
+                    'optSplashEnabled', 'splashBgColor', 'splashLoaderColor', 'splashTitleColor',
+                    'optSplashShowTitle', 'optSplashFadeIn', 'splashTitle',
+                    'splashLogoSize', 'splashLogoRadius', 'splashLoaderStyle'
+                ].forEach(function (id) {
+                    const el = document.getElementById(id);
+                    el.addEventListener('input', function () { updateSplashPreview(true); });
+                    el.addEventListener('change', function () { updateSplashPreview(true); });
+                });
+                document.getElementById('btnReplayInlineSplash').addEventListener('click', function () { updateSplashPreview(true); });
+
+                // ---- Final Preview Modal ----
+                function playFinalPreviewSplash() {
+                    clearTimeout(finalSplashTimer);
+                    const overlay = document.getElementById('finalSplashOverlay');
+                    const content = document.getElementById('finalSplashContent');
+                    if (!document.getElementById('optSplashEnabled').checked) {
+                        overlay.classList.add('hidden');
+                        return;
+                    }
+                    const logo = document.getElementById('finalSplashLogo');
+                    logo.src = state.iconDataUrl;
+                    logo.style.width = document.getElementById('splashLogoSize').value + 'px';
+                    logo.style.height = document.getElementById('splashLogoSize').value + 'px';
+                    logo.style.borderRadius = document.getElementById('splashLogoRadius').value + '%';
+
+                    overlay.style.backgroundColor = document.getElementById('splashBgColor').value;
+                    overlay.style.opacity = '1';
+                    const titleEl = document.getElementById('finalSplashTitle');
+                    titleEl.classList.toggle('hidden', !document.getElementById('optSplashShowTitle').checked);
+                    titleEl.textContent = document.getElementById('splashTitle').value;
+                    titleEl.style.color = document.getElementById('splashTitleColor').value;
+
+                    const loader = document.getElementById('finalSplashLoader');
+                    loader.style.setProperty('--loader-color', document.getElementById('splashLoaderColor').value);
+                    loader.innerHTML = buildLoaderMarkup(document.getElementById('splashLoaderStyle').value);
+
+                    overlay.classList.remove('hidden');
+                    if (document.getElementById('optSplashFadeIn').checked) {
+                        content.classList.remove('animate-splash-fade');
+                        void content.offsetWidth;
+                        content.classList.add('animate-splash-fade');
+                    }
+
+                    finalSplashTimer = setTimeout(function () {
+                        overlay.style.opacity = '0';
+                        setTimeout(function () { overlay.classList.add('hidden'); }, 450);
+                    }, 2200);
+                }
+
+                document.getElementById('btnFinalPreview').addEventListener('click', function () {
+                    const appName = document.getElementById('appName').value.trim() || 'My Awesome App';
+                    document.getElementById('finalStatusBar').style.backgroundColor = document.getElementById('themeColor').value;
+                    document.getElementById('finalStatusBar').classList.toggle('hidden', document.getElementById('optFullscreen').checked);
+                    document.getElementById('finalAppBar').classList.toggle('hidden', !document.getElementById('optShowAppBar').checked);
+                    document.getElementById('finalAppBarTitle').textContent = appName;
+                    document.getElementById('finalAppBarIcon').src = state.iconDataUrl;
+                    document.getElementById('finalPreviewIframe').srcdoc = getActiveHtml() || SAMPLE_HTML;
+                    document.getElementById('finalPreviewModal').classList.remove('hidden');
+                    playFinalPreviewSplash();
+                });
+                document.getElementById('btnReplayFinalSplash').addEventListener('click', playFinalPreviewSplash);
+                document.getElementById('btnCloseFinalPreview').addEventListener('click', function () {
+                    clearTimeout(finalSplashTimer);
+                    document.getElementById('finalPreviewModal').classList.add('hidden');
+                });
+
+                // ---- Real GitHub Actions Cloud Build ----
+                function toBase64(str) {
+                    const bytes = new TextEncoder().encode(str);
+                    let bin = '';
+                    for (let i = 0; i < bytes.length; i++) {
+                        bin += String.fromCharCode(bytes[i]);
+                    }
+                    return btoa(bin);
+                }
+
+                function setBuildStage(activeIdx, label, desc, pct) {
+                    document.getElementById('buildStageLabel').textContent = label;
+                    document.getElementById('buildStatusDesc').textContent = desc;
+                    document.getElementById('buildProgressBar').style.width = pct + '%';
+
+                    document.querySelectorAll('#buildStageList li').forEach(function (li, i) {
+                        const icon = li.querySelector('i');
+                        if (i < activeIdx) {
+                            li.className = 'flex items-center gap-3 text-emerald-300 font-medium';
+                            icon.className = 'fa-solid fa-circle-check text-emerald-400 w-4 text-center';
+                        } else if (i === activeIdx) {
+                            li.className = 'flex items-center gap-3 text-white font-semibold';
+                            icon.className = 'fa-solid fa-spinner fa-spin text-indigo-400 w-4 text-center';
+                        } else {
+                            li.className = 'flex items-center gap-3 text-slate-500';
+                            icon.className = 'fa-regular fa-circle text-slate-600 w-4 text-center';
+                        }
+                    });
+                }
+
+                function sleep(ms) {
+                    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+                }
+
+                document.getElementById('btnBuildRealApk').addEventListener('click', async function () {
+                    const cfg = state.ghConfig;
+                    if (!cfg.token) {
+                        document.getElementById('settingsModal').classList.remove('hidden');
+                        showToast('Please paste your GitHub Personal Access Token (ghp_...) first!', true);
+                        return;
+                    }
+                    const html = getActiveHtml();
+                    if (!html) {
+                        showToast('Please upload or paste your HTML first!', true);
+                        return;
+                    }
+
+                    const appName = document.getElementById('appName').value.trim() || 'MyWebApp';
+                    const packageId = document.getElementById('packageId').value.trim() || 'com.sujeet.webapp';
+                    const slug = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'app';
+                    const headers = {
+                        'Authorization': 'Bearer ' + cfg.token,
+                        'Accept': 'application/vnd.github+json',
+                        'X-GitHub-Api-Version': '2022-11-28'
+                    };
+
+                    const buildModal = document.getElementById('buildModal');
+                    const actionsLink = document.getElementById('buildActionsLink');
+                    const doneBtn = document.getElementById('btnDoneBuildModal');
+                    const iconBox = document.getElementById('buildModalIconBox');
+
+                    actionsLink.classList.add('hidden');
+                    doneBtn.classList.add('hidden');
+                    iconBox.className = 'w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center';
+                    iconBox.innerHTML = '<i class="fa-brands fa-github text-indigo-300 text-lg"></i>';
+                    document.getElementById('buildModalTitle').textContent = 'GitHub Cloud Build';
+                    document.getElementById('buildModalSubtitle').textContent = cfg.user + '/' + cfg.repo;
+                    document.getElementById('buildTimerLabel').textContent = '0s';
+                    buildModal.classList.remove('hidden');
+
+                    setBuildStage(0, 'Starting...', 'Sending HTML and app config to GitHub Actions...', 15);
+
+                    const startTime = Date.now();
+                    clearInterval(buildTimerInterval);
+                    buildTimerInterval = setInterval(function () {
+                        document.getElementById('buildTimerLabel').textContent = Math.floor((Date.now() - startTime) / 1000) + 's';
+                    }, 1000);
+
+                    try {
+                        const dispatchUrl = 'https://api.github.com/repos/' + encodeURIComponent(cfg.user) + '/' + encodeURIComponent(cfg.repo) + '/actions/workflows/' + encodeURIComponent(cfg.workflow) + '/dispatches';
+                        const res = await fetch(dispatchUrl, {
+                            method: 'POST',
+                            headers: Object.assign({}, headers, { 'Content-Type': 'application/json' }),
+                            body: JSON.stringify({
+                                ref: 'main',
+                                inputs: {
+                                    app_name: appName,
+                                    package_id: packageId,
+                                    html_b64: toBase64(html)
+                                }
+                            })
+                        });
+
+                        if (!res.ok) {
+                            const errBody = await res.json().catch(function () { return {}; });
+                            throw new Error(errBody.message || ('GitHub API Error ' + res.status));
+                        }
+
+                        setBuildStage(1, 'Queued', 'Workflow dispatched! Waiting for GitHub runner to start...', 28);
+                        await sleep(6000);
+
+                        let runId = null;
+                        for (let i = 0; i < 48; i++) {
+                            const runsRes = await fetch('https://api.github.com/repos/' + encodeURIComponent(cfg.user) + '/' + encodeURIComponent(cfg.repo) + '/actions/runs?per_page=1', { headers: headers });
+                            const runsData = await runsRes.json();
+                            const run = runsData.workflow_runs && runsData.workflow_runs[0];
+                            if (run) {
+                                runId = run.id;
+                                actionsLink.href = run.html_url;
+                                actionsLink.classList.remove('hidden');
+
+                                if (run.status === 'completed') {
+                                    if (run.conclusion !== 'success') {
+                                        throw new Error('Build failed on GitHub Actions. Check logs via the button below.');
+                                    }
+                                    break;
+                                }
+                                if (run.status === 'in_progress') {
+                                    setBuildStage(2, 'Compiling...', 'Android SDK + Gradle is compiling your real APK (~1–2 min)...', Math.min(84, 42 + i * 2));
+                                } else {
+                                    setBuildStage(1, 'Queued', 'Runner is initializing...', 34);
+                                }
+                            }
+                            await sleep(5000);
+                        }
+
+                        if (!runId) throw new Error('Workflow run could not be located.');
+
+                        setBuildStage(3, 'Downloading...', 'Fetching artifact ZIP and extracting real .apk with JSZip...', 92);
+                        const artRes = await fetch('https://api.github.com/repos/' + encodeURIComponent(cfg.user) + '/' + encodeURIComponent(cfg.repo) + '/actions/runs/' + runId + '/artifacts', { headers: headers });
+                        const artData = await artRes.json();
+                        const artifact = (artData.artifacts || []).find(function (a) { return a.name === 'app-debug'; }) || (artData.artifacts || [])[0];
+                        if (!artifact) throw new Error('No APK artifact found on completed run.');
+
+                        const zipRes = await fetch(artifact.archive_download_url, { headers: headers });
+                        const zipBlob = await zipRes.blob();
+                        const zip = await JSZip.loadAsync(zipBlob);
+                        const apkEntry = Object.values(zip.files).find(function (f) { return f.name.toLowerCase().endsWith('.apk'); });
+                        if (!apkEntry) throw new Error('No .apk file found inside artifact archive.');
+
+                        const apkBlob = await apkEntry.async('blob');
+                        const dlUrl = URL.createObjectURL(apkBlob);
+                        const a = document.createElement('a');
+                        a.href = dlUrl;
+                        a.download = slug + '.apk';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(function () { URL.revokeObjectURL(dlUrl); }, 2000);
+
+                        setBuildStage(4, 'Complete!', 'Real installable ' + slug + '.apk has been downloaded to your device!', 100);
+                        iconBox.className = 'w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center';
+                        iconBox.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>';
+                        document.getElementById('buildModalTitle').textContent = 'APK Ready!';
+                        doneBtn.classList.remove('hidden');
+                        showToast('Downloaded real installable ' + slug + '.apk!');
+                    } catch (err) {
+                        document.getElementById('buildStageLabel').textContent = 'Build Error';
+                        document.getElementById('buildStatusDesc').textContent = err.message || 'An unexpected error occurred.';
+                        iconBox.className = 'w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center';
+                        iconBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-rose-400 text-lg"></i>';
+                        doneBtn.classList.remove('hidden');
+                        showToast(err.message || 'Build failed', true);
+                    } finally {
+                        clearInterval(buildTimerInterval);
+                    }
+                });
+
+                document.getElementById('btnCloseBuildModal').addEventListener('click', function () {
+                    clearInterval(buildTimerInterval);
+                    document.getElementById('buildModal').classList.add('hidden');
+                });
+                document.getElementById('btnDoneBuildModal').addEventListener('click', function () {
+                    clearInterval(buildTimerInterval);
+                    document.getElementById('buildModal').classList.add('hidden');
+                });
+            });
+        })();
+    </script>
+</body>
+</html>
