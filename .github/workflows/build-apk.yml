@@ -11,9 +11,6 @@ on:
         description: 'Package ID'
         required: true
         default: 'com.sujeet.webapp'
-      html_b64:
-        description: 'Base64 HTML Content'
-        required: true
 
 jobs:
   build:
@@ -35,8 +32,6 @@ jobs:
 
       - name: Create Web App Project
         run: |
-          mkdir -p www
-          echo "${{ inputs.html_b64 }}" | base64 -d > www/index.html
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "${{ inputs.app_name }}" "${{ inputs.package_id }}" --web-dir www
